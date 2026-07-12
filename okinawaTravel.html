@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🌺 沖繩熱血沖一波！旅遊情報收集與清單</title>
+    <style>
+        :root {
+            --primary-color: #0077b6;
+            --secondary-color: #00b4d8;
+            --accent-color: #ffb703;
+            --bg-color: #f0f8ff;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif, "Microsoft JhengHei";
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 20px;
+        }
+
+        /* 左右雙欄佈局 */
+        .wrapper {
+            display: flex;
+            gap: 25px;
+            max-width: 1200px;
+            margin: 0 auto;
+            flex-wrap: wrap; /* 手機版會自動換行 */
+        }
+
+        /* 左側表單 */
+        .left-panel {
+            background-color: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+            flex: 1;
+            min-width: 320px;
+            max-width: 450px;
+            border-top: 8px solid var(--primary-color);
+            height: fit-content;
+        }
+
+        /* 右側清單 */
+        .right-panel {
+            background-color: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+            flex: 2;
+            min-width: 350px;
+            border-top: 8px solid var(--accent-color);
+        }
+
+        h1, h2 {
+            color: var(--primary-color);
+            margin-top: 0;
+        }
+        h2 { display: flex; justify-content: space-between; align-items: center; }
+
+        .subtitle {
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 25px;
+        }
+
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 6px; font-weight: bold; color: #333; }
+        input[type="text"], input[type="url"], textarea, select {
+            width: 100%; padding: 10px; border: 2px solid #ddd; border-radius: 8px; box-sizing: border-box; font-size: 16px;
+        }
+        input:focus, textarea:focus, select:focus { outline: none; border-color: var(--secondary-color); }
+
+        button {
+            width: 100%; padding: 12px; background-color: var(--primary-color); color: white; border: none; border-radius: 8px; font-size: 18px; font-weight: bold; cursor: pointer; transition: 0.2s;
+        }
+        button:hover { background-color: var(--secondary-color); }
+        
+        .refresh-btn {
+            width: auto; padding: 6px 12px; font-size: 14px; background-color: #6c757d;
+        }
+
+        #statusMessage {
+            margin-top: 15px; padding: 10px; border-radius: 6px; text-align: center; font-weight: bold; display: none;
+        }
+        .success { background-color: #d4edda; color: #155724; }
+        .loading { background-color: #fff3cd; color: #856404; }
+
+        /* 清單樣式 */
+        .list-container {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin-top: 20px;
+        }
+        .list-item {
+            padding: 15px;
+            border-radius: 8px;
+            background-color: #f8f9fa;
+            border-left: 5px solid var(--secondary-color);
+            box-shadow: 0 2px 5px rgba(0,0,0,0.02);
+            position: relative;
+        }
+        .item-category {
+            display: inline-block;
+            font-size: 12px;
+            padding: 3px 8px;
+            background-color: #e2e8f0;
+            border-radius: 4px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        .item-title { font-size: 18px; font-weight: bold; margin: 5px 0; }
+        .item-title a { color: var(--primary-color); text-decoration: none; }
+        .item-title a:hover { text-decoration: underline; }
+        .item-note { color: #555; font-size: 14px; background: #fff; padding: 6px 10px; border-radius: 4px; margin-top: 5px; border-left: 2px solid #ddd; }
+        
+        #listLoading { text-align: center; color: #666; font-style: italic; padding: 20px; }
+    </style>
+</head>
+<body>
+
+<div class="wrapper">
+    <!-- 左側：輸入表單 -->
+    <div class="left-panel">
+        <h1>🌺 沖繩情報收集</h1>
+        <div class="subtitle">輸入想去的食、住、玩網址，自動同步！</div>
+        
+        <form id="travelForm">
+            <div class="form-group">
+                <label for="category">📌 分類</label>
+                <select id="category" required>
+                    <option value="🍽️ 美食（食）">🍽️ 美食（食）</option>
+                    <option value="🏨 住宿（住）">🏨 住宿（住）</option>
+                    <option value="🚗 交通（行）">🚗 交通（行）</option>
+                    <option value="📸 景點（遊）">📸 景點（遊）</option>
+                    <option value="🛍️ 購物/玩樂（玩）">🛍️ 購物/玩樂（玩）</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="title">✏️ 店名 / 景點名稱</label>
+                <input type="text" id="title" placeholder="例如：暖暮拉麵 名護店" required>
+            </div>
+            <div class="form-group">
+                <label for="url">🔗 相關網址 (Google Map 連結)</label>
+                <input type="url" id="url" placeholder="https://..." required>
+            </div>
+            <div class="form-group">
+                <label for="note">💬 備註 / 心得</label>
+                <textarea id="note" rows="3" placeholder="備註說明..."></textarea>
+            </div>
+            <button type="submit" id="submitBtn">✈️ 送出到試算表</button>
+        </form>
+        <div id="statusMessage"></div>
+    </div>
+
+    <!-- 右側：內容清單 -->
+    <div class="right-panel">
+        <h2>
+            <span>📝 目前已收集清單</span>
+            <button class="refresh-btn" onclick="fetchList()">🔄 重新整理</button>
+        </h2>
+        <div id="listLoading">正在從 Google 試算表同步資料中...</div>
+        <div class="list-container" id="listContainer"></div>
+    </div>
+</div>
+
+<script>
+    // ⚠️ 請在此處替換成你從 Google Apps Script 複製過來的「網頁應用程式網址」
+    const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzpnKUJWOn0w9YLhAFN5Bcd3OIOR7yo1IiHewrN2It75HHPRwAjDJsQy0uxVEM2VVV_/exec';
+
+    // 頁面一載入，先去抓一次資料
+    window.onload = function() {
+        fetchList();
+    };
+
+    // 【功能一】從 Google 試算表讀取資料並顯示
+    function fetchList() {
+        const container = document.getElementById('listContainer');
+        const loadingText = document.getElementById('listLoading');
+        
+        loadingText.style.display = 'block';
+        container.innerHTML = ''; // 清空舊畫面
+
+        // 發送 GET 請求
+        fetch(GAS_WEB_APP_URL)
+        .then(response => response.json())
+        .then(data => {
+            loadingText.style.display = 'none';
+            
+            if (data.length === 0) {
+                container.innerHTML = '<div style="text-align:center; color:#999;">目前清單空空的，快從左邊新增吧！</div>';
+                return;
+            }
+
+            // 反轉陣列，讓最新新增的景點排在最上面
+            data.reverse().forEach(item => {
+                const itemDiv = document.createElement('div');
+                itemDiv.className = 'list-item';
+                
+                let noteHtml = item.note ? `<div class="item-note">${item.note}</div>` : '';
+                
+                itemDiv.innerHTML = `
+                    <span class="item-category">${item.category}</span>
+                    <div class="item-title"><a href="${item.url}" target="_blank">${item.title} 🔗</a></div>
+                    ${noteHtml}
+                `;
+                container.appendChild(itemDiv);
+            });
+        })
+        .catch(error => {
+            console.error('Error fetching data:', error);
+            loadingText.innerText = '❌ 無法讀取資料，請確認 GAS 部署設定是否正確。';
+        });
+    }
+
+    // 【功能二】送出表單寫入試算表
+    document.getElementById('travelForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        const submitBtn = document.getElementById('submitBtn');
+        const statusMessage = document.getElementById('statusMessage');
+        
+        submitBtn.disabled = true;
+        statusMessage.className = 'loading';
+        statusMessage.innerText = '正在傳送...✈️';
+        statusMessage.style.display = 'block';
+
+        const formData = {
+            category: document.getElementById('category').value,
+            title: document.getElementById('title').value,
+            url: document.getElementById('url').value,
+            note: document.getElementById('note').value
+        };
+
+        fetch(GAS_WEB_APP_URL, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(formData)
+        })
+        .then(response => {
+            statusMessage.className = 'success';
+            statusMessage.innerText = '🎉 成功加入！右側清單已同步更新！';
+            
+            // 清空輸入框
+            document.getElementById('title').value = '';
+            document.getElementById('url').value = '';
+            document.getElementById('note').value = '';
+
+            // 🌟 核心：寫入成功後，立刻重新抓取右側清單！
+            setTimeout(fetchList, 1000); // 延遲 1 秒等 Google 伺服器寫入完畢
+            
+            // 3秒後隱藏成功訊息
+            setTimeout(() => { statusMessage.style.display = 'none'; }, 3000);
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            statusMessage.className = 'error';
+            statusMessage.innerText = '❌ 傳送失敗。';
+        })
+        .finally(() => {
+            submitBtn.disabled = false;
+        });
+    });
+</script>
+
+</body>
+</html>
