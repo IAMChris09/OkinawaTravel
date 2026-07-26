@@ -262,6 +262,95 @@
         .finally(() => {
             submitBtn.disabled = false;
         });
+    }
+
+    function renderList() {
+        const listContainer = document.getElementById('itemList');
+        listContainer.innerHTML = '';
+    
+        allData.forEach((item, index) => {
+            const card = document.createElement('div');
+            card.className = 'item-card';
+            
+            // 🌟 在卡片按鈕區加上 onclick 觸發 editItem(index)
+            card.innerHTML = `
+                <div class="item-title">
+                    <span class="badge badge-${item.category}">${item.category}</span>
+                    <strong>${item.title}</strong>
+                </div>
+                <div class="item-body">
+                    ${item.url ? `<p><a href="${item.url}" target="_blank" class="item-link">🔗 開啟連結</a></p>` : ''}
+                    ${item.coords ? `<p>📍 座標：${item.coords}</p>` : ''}
+                    ${item.note ? `<p>📝 備註：${item.note}</p>` : ''}
+                </div>
+                <div class="item-actions" style="margin-top: 10px; display: flex; gap: 8px;">
+                    <button onclick="editItem(${index})" style="background-color: #f59e0b; color: white; border: none; padding: 4px 10px; border-radius: 4px; cursor: pointer;">✏️ 修改</button>
+                </div>
+            `;
+            listContainer.appendChild(card);
+        });
+    }
+
+    // ✏️ 編輯清單項目
+    async function editItem(index) {
+        const item = allData[index];
+        const originalTitle = item.title; // 紀錄原始標題，供 GAS 在試算表中搜尋對應行
+    
+        // 用簡單的 prompt 收集修改內容（也可以改成自訂彈出視窗 Modal）
+        const newTitle = prompt('請輸入新的名稱：', item.title);
+        if (newTitle === null) return; // 使用者按取消
+    
+        const newCategory = prompt('請輸入分類 (美食/景點/購物/住宿)：', item.category) || item.category;
+        const newUrl = prompt('請輸入連結 URL：', item.url || '') || '';
+        const newCoords = prompt('請輸入座標 (例: 26.212, 127.679)：', item.coords || '') || '';
+        const newNote = prompt('請輸入備註：', item.note || '') || '';
+    
+        // 畫面顯示載入中狀態
+        const btn = event.target;
+        const originalText = btn.innerText;
+        btn.innerText = '⏳ 更新中...';
+        btn.disabled = true;
+    
+        try {
+            // 發送更新請求給 GAS 後端
+            const response = await fetch(GAS_WEB_APP_URL, {
+                method: 'POST',
+                body: JSON.stringify({
+                    action: "update",
+                    originalTitle: originalTitle,
+                    category: newCategory,
+                    title: newTitle,
+                    url: newUrl,
+                    coords: newCoords,
+                    note: newNote
+                })
+            });
+    
+            const result = await response.json();
+            if (result.result === "success") {
+                // 更新本地陣列資料
+                allData[index] = {
+                    category: newCategory,
+                    title: newTitle,
+                    url: newUrl,
+                    coords: newCoords,
+                    note: newNote,
+                    timestamp: item.timestamp
+                };
+    
+                alert('✅ 內容已成功修改！');
+                renderList();      // 重新渲染清單
+                updateMapMarkers(); // 如果有地圖標記，同步更新地圖
+            } else {
+                alert('❌ 修改失敗：' + result.message);
+            }
+        } catch (error) {
+            console.error(error);
+            alert('❌ 修改時發生錯誤，請稍後再試');
+        } finally {
+            btn.innerText = originalText;
+            btn.disabled = false;
+        }
     });
 </script>
 
