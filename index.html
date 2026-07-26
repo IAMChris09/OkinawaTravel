@@ -85,6 +85,7 @@
         }
         .success { background-color: #d4edda; color: #155724; }
         .loading { background-color: #fff3cd; color: #856404; }
+        .error { background-color: #f8d7da; color: #721c24; }
 
         /* 清單樣式 */
         .list-container {
@@ -115,6 +116,22 @@
         .item-title a:hover { text-decoration: underline; }
         .item-note { color: #555; font-size: 14px; background: #fff; padding: 6px 10px; border-radius: 4px; margin-top: 5px; border-left: 2px solid #ddd; }
         
+        /* 🌟 修改按鈕樣式 */
+        .item-actions {
+            margin-top: 10px;
+            display: flex;
+            justify-content: flex-end;
+        }
+        .edit-btn {
+            width: auto;
+            padding: 4px 12px;
+            font-size: 13px;
+            background-color: #f59e0b;
+            color: white;
+            border-radius: 5px;
+        }
+        .edit-btn:hover { background-color: #d97706; }
+
         #listLoading { text-align: center; color: #666; font-style: italic; padding: 20px; }
     </style>
 </head>
@@ -166,44 +183,51 @@
 </div>
 
 <script>
-    // ⚠️ 請在此處替換成你從 Google Apps Script 複製過來的「網頁應用程式網址」
     const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzpnKUJWOn0w9YLhAFN5Bcd3OIOR7yo1IiHewrN2It75HHPRwAjDJsQy0uxVEM2VVV_/exec';
 
-    // 頁面一載入，先去抓一次資料
+    // 🌟 1. 用來存放後端抓回來的陣列資料
+    let currentData = [];
+
     window.onload = function() {
         fetchList();
     };
 
-    // 【功能一】從 Google 試算表讀取資料並顯示
+    // 【功能一】讀取並顯示資料
     function fetchList() {
         const container = document.getElementById('listContainer');
         const loadingText = document.getElementById('listLoading');
         
         loadingText.style.display = 'block';
-        container.innerHTML = ''; // 清空舊畫面
+        container.innerHTML = ''; 
 
-        // 發送 GET 請求
         fetch(GAS_WEB_APP_URL)
         .then(response => response.json())
         .then(data => {
             loadingText.style.display = 'none';
             
-            if (data.length === 0) {
+            if (!data || data.length === 0) {
                 container.innerHTML = '<div style="text-align:center; color:#999;">目前清單空空的，快從左邊新增吧！</div>';
+                currentData = [];
                 return;
             }
 
-            // 反轉陣列，讓最新新增的景點排在最上面
-            data.reverse().forEach(item => {
+            // 🌟 將資料儲存並反轉（最新的在最上面）
+            currentData = data.reverse();
+
+            currentData.forEach((item, index) => {
                 const itemDiv = document.createElement('div');
                 itemDiv.className = 'list-item';
                 
                 let noteHtml = item.note ? `<div class="item-note">${item.note}</div>` : '';
                 
+                // 🌟 在卡片底部加上 ✏️ 修改 按鈕
                 itemDiv.innerHTML = `
                     <span class="item-category">${item.category}</span>
                     <div class="item-title"><a href="${item.url}" target="_blank">${item.title} 🔗</a></div>
                     ${noteHtml}
+                    <div class="item-actions">
+                        <button class="edit-btn" onclick="editItem(${index})">✏️ 修改</button>
+                    </div>
                 `;
                 container.appendChild(itemDiv);
             });
@@ -214,7 +238,7 @@
         });
     }
 
-    // 【功能二】送出表單寫入試算表
+    // 【功能二】送出表單新增資料
     document.getElementById('travelForm').addEventListener('submit', function(e) {
         e.preventDefault();
         
@@ -227,6 +251,7 @@
         statusMessage.style.display = 'block';
 
         const formData = {
+            action: "add", // 標記為新增動作
             category: document.getElementById('category').value,
             title: document.getElementById('title').value,
             url: document.getElementById('url').value,
@@ -235,23 +260,17 @@
 
         fetch(GAS_WEB_APP_URL, {
             method: 'POST',
-            mode: 'no-cors',
-            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(formData)
         })
         .then(response => {
             statusMessage.className = 'success';
             statusMessage.innerText = '🎉 成功加入！右側清單已同步更新！';
             
-            // 清空輸入框
             document.getElementById('title').value = '';
             document.getElementById('url').value = '';
             document.getElementById('note').value = '';
 
-            // 🌟 核心：寫入成功後，立刻重新抓取右側清單！
-            setTimeout(fetchList, 1000); // 延遲 1 秒等 Google 伺服器寫入完畢
-            
-            // 3秒後隱藏成功訊息
+            setTimeout(fetchList, 1000); 
             setTimeout(() => { statusMessage.style.display = 'none'; }, 3000);
         })
         .catch(error => {
@@ -262,96 +281,55 @@
         .finally(() => {
             submitBtn.disabled = false;
         });
-    }
+    });
 
-    function renderList() {
-        const listContainer = document.getElementById('itemList');
-        listContainer.innerHTML = '';
-    
-        allData.forEach((item, index) => {
-            const card = document.createElement('div');
-            card.className = 'item-card';
-            
-            // 🌟 在卡片按鈕區加上 onclick 觸發 editItem(index)
-            card.innerHTML = `
-                <div class="item-title">
-                    <span class="badge badge-${item.category}">${item.category}</span>
-                    <strong>${item.title}</strong>
-                </div>
-                <div class="item-body">
-                    ${item.url ? `<p><a href="${item.url}" target="_blank" class="item-link">🔗 開啟連結</a></p>` : ''}
-                    ${item.coords ? `<p>📍 座標：${item.coords}</p>` : ''}
-                    ${item.note ? `<p>📝 備註：${item.note}</p>` : ''}
-                </div>
-                <div class="item-actions" style="margin-top: 10px; display: flex; gap: 8px;">
-                    <button onclick="editItem(${index})" style="background-color: #f59e0b; color: white; border: none; padding: 4px 10px; border-radius: 4px; cursor: pointer;">✏️ 修改</button>
-                </div>
-            `;
-            listContainer.appendChild(card);
+    // 🌟 【功能三】修改資料邏輯
+    function editItem(index) {
+        const item = currentData[index];
+        const originalTitle = item.title; // 紀錄原始名稱供搜尋對應列
+
+        // 彈出視窗詢問修改內容
+        const newTitle = prompt('請輸入新的名稱：', item.title);
+        if (newTitle === null || newTitle.trim() === '') return; // 使用者按取消或輸入空白
+
+        const newCategory = prompt('請輸入分類 (例如：🍽️ 美食（食）)：', item.category) || item.category;
+        const newUrl = prompt('請輸入相關網址：', item.url || '') || '';
+        const newNote = prompt('請輸入備註說明：', item.note || '') || '';
+
+        const updateData = {
+            action: "update",
+            originalTitle: originalTitle,
+            category: newCategory,
+            title: newTitle,
+            url: newUrl,
+            note: newNote
+        };
+
+        // 顯示更新中狀態
+        const loadingText = document.getElementById('listLoading');
+        loadingText.innerText = '⏳ 正在更新資料中...';
+        loadingText.style.display = 'block';
+
+        fetch(GAS_WEB_APP_URL, {
+            method: 'POST',
+            body: JSON.stringify(updateData)
+        })
+        .then(res => res.json())
+        .then(result => {
+            if (result.result === "success") {
+                alert('✅ 修改成功！');
+                fetchList(); // 重新整理清單
+            } else {
+                alert('❌ 修改失敗：' + (result.message || '未知錯誤'));
+                loadingText.style.display = 'none';
+            }
+        })
+        .catch(err => {
+            console.error('Update Error:', err);
+            alert('❌ 修改發生錯誤，請稍後再試。');
+            loadingText.style.display = 'none';
         });
     }
-
-    // ✏️ 編輯清單項目
-    async function editItem(index) {
-        const item = allData[index];
-        const originalTitle = item.title; // 紀錄原始標題，供 GAS 在試算表中搜尋對應行
-    
-        // 用簡單的 prompt 收集修改內容（也可以改成自訂彈出視窗 Modal）
-        const newTitle = prompt('請輸入新的名稱：', item.title);
-        if (newTitle === null) return; // 使用者按取消
-    
-        const newCategory = prompt('請輸入分類 (美食/景點/購物/住宿)：', item.category) || item.category;
-        const newUrl = prompt('請輸入連結 URL：', item.url || '') || '';
-        const newCoords = prompt('請輸入座標 (例: 26.212, 127.679)：', item.coords || '') || '';
-        const newNote = prompt('請輸入備註：', item.note || '') || '';
-    
-        // 畫面顯示載入中狀態
-        const btn = event.target;
-        const originalText = btn.innerText;
-        btn.innerText = '⏳ 更新中...';
-        btn.disabled = true;
-    
-        try {
-            // 發送更新請求給 GAS 後端
-            const response = await fetch(GAS_WEB_APP_URL, {
-                method: 'POST',
-                body: JSON.stringify({
-                    action: "update",
-                    originalTitle: originalTitle,
-                    category: newCategory,
-                    title: newTitle,
-                    url: newUrl,
-                    coords: newCoords,
-                    note: newNote
-                })
-            });
-    
-            const result = await response.json();
-            if (result.result === "success") {
-                // 更新本地陣列資料
-                allData[index] = {
-                    category: newCategory,
-                    title: newTitle,
-                    url: newUrl,
-                    coords: newCoords,
-                    note: newNote,
-                    timestamp: item.timestamp
-                };
-    
-                alert('✅ 內容已成功修改！');
-                renderList();      // 重新渲染清單
-                updateMapMarkers(); // 如果有地圖標記，同步更新地圖
-            } else {
-                alert('❌ 修改失敗：' + result.message);
-            }
-        } catch (error) {
-            console.error(error);
-            alert('❌ 修改時發生錯誤，請稍後再試');
-        } finally {
-            btn.innerText = originalText;
-            btn.disabled = false;
-        }
-    });
 </script>
 
 </body>
